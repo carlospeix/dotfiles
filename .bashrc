@@ -52,6 +52,16 @@ export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
 # Local binaries (herdr, dcx); here, not in .profile, so non-interactive SSH finds them
 export PATH="${PATH}:${HOME}/.local/bin"
 
+# Shells lanzados por systemd (herdr) no heredan el entorno de WSL: sin esto `code` no existe,
+# o abre la carpeta como Windows local en vez de Remote-WSL.
+if grep -qi microsoft /proc/sys/kernel/osrelease; then
+  [ -n "$WSL_DISTRO_NAME" ] || export WSL_DISTRO_NAME="$(wslpath -w / | cut -d'\' -f4)"
+  case ":$PATH:" in
+    *"/Microsoft VS Code/bin:"*) ;;
+    *) export PATH="$PATH:/mnt/c/Program Files/Microsoft VS Code/bin" ;;
+  esac
+fi
+
 # Fixed SSH agent socket path (avoids stale socket issues with devcontainers)
 export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
 
