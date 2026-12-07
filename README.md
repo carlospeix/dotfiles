@@ -28,7 +28,10 @@ Opcionales según el proyecto:
 - Ruby: `ruby-full ruby-dev`
 - Python: `python3 python3-dev python3-pip python3-venv`
 - Node.js: desde [NodeSource](https://github.com/nodesource/distributions)
-- .NET: SDK en `~/.dotnet` (`DOTNET_ROOT` ya está en `.bashrc`)
+- .NET: SDKs 10 y 11 en `~/.dotnet`, lado a lado (`DOTNET_ROOT` ya está en
+  `.bashrc`). Agregar un canal con
+  `bash dotnet-install.sh --channel 11.0 --install-dir ~/.dotnet`
+  ([script](https://dot.net/v1/dotnet-install.sh)).
 
 ### 2. Clonar el repo
 
