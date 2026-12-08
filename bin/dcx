@@ -3,10 +3,13 @@
 #   dcx <cmd> [args]   ejecuta en el container (debe estar corriendo)
 #   dcx --start        arranca el container existente (detenido al cerrar el IDE)
 #   dcx --stop         detiene el container
+#   dcx --rebuild [--no-cache]  recrea el container como "Rebuild Container" de VS Code
 # Con docker compose, --start/--stop actúan sobre todos los servicios del
 # proyecto (db, etc.): el label sólo está en el servicio principal.
 # Busca por label devcontainer.config_file (ruta Linux), que coincide aunque
-# VS Code use executeInWSL (local_folder UNC). Nunca crea containers.
+# VS Code use executeInWSL (local_folder UNC). Sólo --rebuild crea containers:
+# con los mismos --id-label y el volumen vscode que pasa VS Code, que después
+# lo reconoce y se engancha sin reconstruir.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 cfg="$root/.devcontainer/devcontainer.json"
@@ -47,6 +50,32 @@ case "${1:-}" in
     [ -n "$run" ] || { echo "dcx: ya detenido"; exit 0; }
     docker stop $run >/dev/null && echo "dcx: detenidos" $run
     exit ;;
+  --rebuild)
+    nocache=()
+    case "${2:-}" in
+      "") ;;
+      --no-cache) nocache=(--build-no-cache) ;;
+      *) echo "dcx: uso: dcx --rebuild [--no-cache]" >&2; exit 2 ;;
+    esac
+    # local_folder: el del container existente (el que puso VS Code); si no hay, la ruta
+    # Windows del root (\\wsl.localhost\<distro>\...), como lo arma VS Code con executeInWSL.
+    id=$(container_id -a)
+    folder=""
+    [ -z "$id" ] || folder=$(docker inspect -f '{{index .Config.Labels "devcontainer.local_folder"}}' "$id")
+    [ -n "$folder" ] || folder=$(wslpath -w "$root")
+    # Como VS Code, salvo --skip-post-create: acá el postCreateCommand lo corre el CLI.
+    exec devcontainer up \
+      --workspace-folder "$root" \
+      --config "$cfg" \
+      --id-label "devcontainer.local_folder=$folder" \
+      --id-label "devcontainer.config_file=$cfg" \
+      --mount type=volume,source=vscode,target=/vscode,external=true \
+      --workspace-mount-consistency cached \
+      --default-user-env-probe loginInteractiveShell \
+      --update-remote-user-uid-default on \
+      --mount-workspace-git-root \
+      --remove-existing-container \
+      "${nocache[@]}" ;;
 esac
 
 id=$(container_id)
